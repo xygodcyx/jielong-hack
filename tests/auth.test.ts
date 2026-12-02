@@ -181,3 +181,13 @@ it('扫码请求进行中主动退出，迟到的授权响应不能重新建立�
   expect(getSession(session.id)).toBeNull()
   expect(automationAccount(owner)?.token).toBe(latest.token)
 })
+
+it('旧有效会话未登记共享账号表时，syncSessionAuth 自动补齐避免误判 Token 过期', () => {
+  const { owner, session } = fixture()
+  session.expire = Date.now() + 3600000
+  saveSession(session)
+  expect(automationAccount(owner)).toBeNull()
+  syncSessionAuth(session)
+  expect(automationAccount(owner)?.token).toBe(session.token)
+  expect(automationAccount(owner)?.expire).toBe(session.expire)
+})

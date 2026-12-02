@@ -39,7 +39,7 @@ async function fixture() {
   saveSession(session)
   saveAutomationAccount(owner, session, true)
   const service = new AutomationService({
-    load: async () => demoSchema('demo-checkin'),
+    loadTemplate: async () => demoSchema('demo-checkin'),
   })
   const plan = await service.create(owner, session, 'demo-checkin')
   savePlan({ ...plan, recipient: 'account@example.com' })

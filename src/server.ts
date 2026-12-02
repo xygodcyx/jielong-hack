@@ -75,12 +75,15 @@ async function resolveForSession(session: Session, value: string) {
 async function routes(req: Request, url: URL, s: Session): Promise<Response> {
   const path = url.pathname
   if (path === '/api/auth/me' && req.method === 'GET') {
+    const valid = authenticated(s)
     return json({
-      authenticated: authenticated(s),
-      expired: !authenticated(s) && !!s.accountKey,
+      authenticated: valid,
+      expired: !valid && !!s.accountKey,
       demo: !!s.demo,
       user: s.user || null,
-      expiresAt: s.token ? s.expire : null,
+      expiresAt: s.token && s.expire > 0
+        ? s.expire
+        : null,
       scope: hash(s.id).slice(0, 20),
       mail: accountMailInfo(s),
     })
@@ -152,6 +155,7 @@ async function routes(req: Request, url: URL, s: Session): Promise<Response> {
     const owner = await manualThreadOwner(s)
     return json({
       plans: automations.list(owner),
+      auth: automations.authStatus(owner, s),
       mail: mailSettings(),
       notices: mailHistory(owner),
     })
@@ -159,15 +163,11 @@ async function routes(req: Request, url: URL, s: Session): Promise<Response> {
   if (path === '/api/automations' && req.method === 'POST') {
     const body = await req.json()
     const id = await resolveForSession(s, String(body.threadId || ''))
-    const plan = await automations.create(await manualThreadOwner(s), s, id)
-    const { owner: _, schema: __, privacyHash: ___, ...publicPlan } = plan
-    return json({
-      plan: publicPlan,
-      mail: mailSettings(),
-      ...await automations.editableDaily(plan),
-    })
+    const owner = await manualThreadOwner(s)
+    const plan = await automations.create(owner, s, id)
+    return json(automations.getPreset(owner, plan.id))
   }
-  const automationMatch = path.match(/^\/api\/automations\/([a-f\d-]{36})\/(draft|save|toggle|refresh|notify)$/)
+  const automationMatch = path.match(/^\/api\/automations\/([a-f\d-]{36})\/(preset|draft|save|toggle|refresh|notify)$/)
   if (automationMatch) {
     const owner = await manualThreadOwner(s)
     const plan = getPlan(automationMatch[1], owner)
@@ -178,17 +178,12 @@ async function routes(req: Request, url: URL, s: Session): Promise<Response> {
         ids: [id],
       })
     }
-    if (automationMatch[2] === 'draft' && req.method === 'GET') {
-      const { owner: _, schema: __, privacyHash: ___, ...publicPlan } = plan
-      return json({
-        plan: publicPlan,
-        mail: mailSettings(),
-        ...await automations.editableDaily(plan, url.searchParams.get('date') || undefined),
-      })
+    if ((automationMatch[2] === 'preset' || automationMatch[2] === 'draft') && req.method === 'GET') {
+      return json(automations.getPreset(owner, plan.id))
     }
     if (automationMatch[2] === 'save' && req.method === 'POST') {
       const body = await req.json()
-      return json({ run: await automations.save(owner, s, plan.id, String(body.date || ''), body) })
+      return json(await automations.savePreset(owner, s, plan.id, body))
     }
     if (automationMatch[2] === 'toggle' && req.method === 'POST') {
       const body = await req.json()
@@ -199,7 +194,7 @@ async function routes(req: Request, url: URL, s: Session): Promise<Response> {
     }
     if (automationMatch[2] === 'refresh' && req.method === 'POST') {
       const body = await req.json()
-      return json({ run: await automations.refresh(owner, s, plan.id, String(body.date || ''), body.revision) })
+      return json(await automations.syncFields(owner, s, plan.id, body.revision))
     }
   }
   if (path === '/api/threads' && req.method === 'GET') {

@@ -2,7 +2,7 @@ import type { Session } from './store.ts'
 import { createHash } from 'node:crypto'
 import process from 'node:process'
 import { api, AppError, query } from './api.ts'
-import { automationAccount, invalidateAutomationAccount } from './automation-store.ts'
+import { automationAccount, invalidateAutomationAccount, saveAutomationAccount } from './automation-store.ts'
 import { getSession, saveSession } from './store.ts'
 
 export function authenticated(s: Session) {
@@ -13,8 +13,11 @@ export function syncSessionAuth(s: Session) {
   if (s.demo || !s.accountKey)
     return
   const account = automationAccount(s.accountKey)
-  if (!account || account.demo)
+  if (!account || account.demo) {
+    if (!account && authenticated(s))
+      saveAutomationAccount(s.accountKey, s, false)
     return
+  }
   // 只同步该账号的凭证，浏览器会话、草稿和二维码状态保持各自独立。
   s.token = account.token
   s.expire = account.expire

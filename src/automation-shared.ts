@@ -6,25 +6,26 @@ export interface CheckinPlan {
   owner: string
   thread: Thread
   schema: FormSchema
+  preset: Draft
+  presetConfigured: boolean
+  revision: number
   time: string
   recipient: string
   enabled: boolean
   demo: boolean
-  privacyHash: string
   createdAt: number
   updatedAt: number
 }
 export interface DailyCheckin {
   planId: string
   date: string
-  schema: FormSchema
   draft: Draft
-  source: 'yesterday' | 'empty' | 'edited'
-  sourceDate: string
+  source: 'preset' | 'yesterday' | 'empty' | 'edited'
+  sourceDate?: string
+  schema?: FormSchema
   status: RunStatus
   message: string
   revision: number
-  privacyAgreed: boolean
   submittedAt?: number
   finishedAt?: number
   nextCheckAt?: number
