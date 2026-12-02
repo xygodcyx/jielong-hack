@@ -13,7 +13,7 @@
 5. [微信登录与任务发现](#5-微信登录与任务发现)
 6. [表单与手动提交](#6-表单与手动提交)
 7. [附件上传与水印](#7-附件上传与水印)
-8. [循环签到与每日待办](#8-循环签到与每日待办)
+8. [循环签到与固定预设](#8-循环签到与固定预设)
 9. [可选邮件通知](#9-可选邮件通知)
 10. [本站 HTTP API](#10-本站-http-api)
 11. [开发、测试与联调](#11-开发测试与联调)
@@ -142,34 +142,36 @@ flowchart LR
 
 ### 3.1 文件地图
 
-| 路径                                                            | 职责 / 关键入口                                                                  |
-| --------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| [`src/server.ts`](../src/server.ts)                             | 服务启动、静态资源白名单、会话、同源检查、全部本站路由、手动预览 Map、调度定时器 |
-| [`src/shared.ts`](../src/shared.ts)                             | `Thread / Field / RecordValue / FormSchema / Draft`、字段名称、默认值            |
-| [`src/automation-shared.ts`](../src/automation-shared.ts)       | `CheckinPlan / DailyCheckin / RunStatus` 和中文状态标签                          |
-| [`src/lib/http.ts`](../src/lib/http.ts)                         | Node HTTP 与 Web Request/Response 适配、请求体限制、文件与 Range 响应            |
-| [`src/lib/api.ts`](../src/lib/api.ts)                           | 上游请求、业务成功判定、`AppError`、查询参数构造                                 |
-| [`src/lib/auth.ts`](../src/lib/auth.ts)                         | 微信二维码与轮询、用户摘要、稳定账号 key                                         |
-| [`src/lib/thread-reference.ts`](../src/lib/thread-reference.ts) | 链接解析、分享跳转检查、短 ID 到真实 ThreadId                                    |
-| [`src/lib/forms.ts`](../src/lib/forms.ts)                       | 列表、记录摘要、动态表单、字段验证、上游 payload                                 |
-| [`src/lib/media.ts`](../src/lib/media.ts)                       | 本机暂存、媒体限制、COS 临时策略与上传、附件白名单                               |
-| [`src/lib/store.ts`](../src/lib/store.ts)                       | SQLite 初始化、会话、历史、媒体、手动添加分类                                    |
-| [`src/lib/automation-store.ts`](../src/lib/automation-store.ts) | 自动签到凭证、计划、每日记录、版本校验与中断恢复                                 |
-| [`src/lib/automations.ts`](../src/lib/automations.ts)           | `AutomationService`：创建计划、生成待办、保存、暂停、执行、通知                  |
-| [`src/lib/checkin-calendar.ts`](../src/lib/checkin-calendar.ts) | 北京日期、前后日、计划时间、23:00 截止、记录日期                                 |
-| [`src/lib/checkin-records.ts`](../src/lib/checkin-records.ts)   | 按业务日期查找本人打卡，必要时读取记录详情                                       |
-| [`src/lib/mail.ts`](../src/lib/mail.ts)                         | 可选配置、HTML 与文本邮件、持久化队列、退避与去重                                |
-| [`src/lib/account-mail.ts`](../src/lib/account-mail.ts)         | 账号测试邮件、手动登录二维码邮件、账号限制与后台扫码恢复                         |
-| [`src/lib/demo.ts`](../src/lib/demo.ts)                         | 三个虚拟任务与表单                                                               |
-| [`src/client/app.ts`](../src/client/app.ts)                     | 前端状态、页面模板、事件委托、登录、表单、预览、自动签到界面                     |
-| [`src/client/helpers.ts`](../src/client/helpers.ts)             | 同源请求、转义、URL 过滤、图标、IndexedDB                                        |
-| [`src/client/watermark.ts`](../src/client/watermark.ts)         | 既定水印样式、时间格式、Canvas 合成与 JPEG 输出                                  |
-| [`public/index.html`](../public/index.html)                     | HTML 入口                                                                        |
-| [`public/styles.css`](../public/styles.css)                     | 界面与响应式样式                                                                 |
-| [`public/watermark-logo.webp`](../public/watermark-logo.webp)   | 已纳入项目的用户提供 Logo，不依赖下载目录                                        |
-| [`scripts/`](../scripts/)                                       | TypeScript 服务端编译、esbuild 前端构建、开发入口                                |
-| [`ecosystem.config.cjs`](../ecosystem.config.cjs)               | PM2 单实例 Node 运行、就绪通知、重启和退出等待                                   |
-| [`tests/`](../tests/)                                           | 协议、持久化、自动签到、通知与本地集成测试                                       |
+| 路径                                                                      | 职责 / 关键入口                                                                                       |
+| ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| [`src/server.ts`](../src/server.ts)                                       | 服务启动、静态资源白名单、会话、同源检查、全部本站路由、手动预览 Map、调度定时器                      |
+| [`src/shared.ts`](../src/shared.ts)                                       | `Thread / Field / RecordValue / FormSchema / Draft`、字段名称、默认值                                 |
+| [`src/automation-shared.ts`](../src/automation-shared.ts)                 | `CheckinPlan / DailyCheckin / RunStatus` 和中文状态标签                                               |
+| [`src/lib/http.ts`](../src/lib/http.ts)                                   | Node HTTP 与 Web Request/Response 适配、请求体限制、文件与 Range 响应                                 |
+| [`src/lib/api.ts`](../src/lib/api.ts)                                     | 上游请求、业务成功判定、`AppError`、查询参数构造                                                      |
+| [`src/lib/auth.ts`](../src/lib/auth.ts)                                   | 微信二维码与轮询、用户摘要、稳定账号 key                                                              |
+| [`src/lib/thread-reference.ts`](../src/lib/thread-reference.ts)           | 链接解析、分享跳转检查、短 ID 到真实 ThreadId                                                         |
+| [`src/lib/forms.ts`](../src/lib/forms.ts)                                 | 列表、记录摘要、动态表单、字段验证、上游 payload                                                      |
+| [`src/lib/media.ts`](../src/lib/media.ts)                                 | 本机暂存、媒体限制、COS 临时策略与上传、附件白名单                                                    |
+| [`src/lib/store.ts`](../src/lib/store.ts)                                 | SQLite 初始化、会话、历史、媒体、手动添加分类                                                         |
+| [`src/lib/auto-checkin-protocol.ts`](../src/lib/auto-checkin-protocol.ts) | 独立的自动签到周期打卡协议：模板拉取、轻量开放状态核对、本地预设校验、直接提交 payload 与预设附件上传 |
+| [`src/lib/automation-store.ts`](../src/lib/automation-store.ts)           | 自动签到凭证、计划（含旧版计划自动恢复 preset）、每日执行记录与中断恢复                               |
+| [`src/lib/automations.ts`](../src/lib/automations.ts)                     | `AutomationService`：创建计划、预设保存与字段同步、暂停、直接按预设执行、登录恢复清除状态与通知       |
+| [`src/lib/checkin-calendar.ts`](../src/lib/checkin-calendar.ts)           | 北京日期、前后日、计划时间、23:00 截止、记录日期                                                      |
+| [`src/lib/checkin-records.ts`](../src/lib/checkin-records.ts)             | 按业务日期查找本人打卡，必要时读取记录详情                                                            |
+| [`src/lib/mail.ts`](../src/lib/mail.ts)                                   | 可选配置、HTML 与文本邮件、持久化队列、退避与去重                                                     |
+| [`src/lib/account-mail.ts`](../src/lib/account-mail.ts)                   | 账号测试邮件、手动登录二维码邮件、账号限制与后台扫码恢复                                              |
+| [`src/lib/demo.ts`](../src/lib/demo.ts)                                   | 三个虚拟任务与表单                                                                                    |
+| [`src/client/fields.ts`](../src/client/fields.ts)                         | 无状态表单字段、附件与水印控件渲染辅助函数                                                            |
+| [`src/client/app.ts`](../src/client/app.ts)                               | 前端状态（普通编辑器与自动签到预设编辑器彻底隔离）、Token 有效状态实时同步、登录、自动签到界面        |
+| [`src/client/helpers.ts`](../src/client/helpers.ts)                       | 同源请求、转义、URL 过滤、图标、IndexedDB                                                             |
+| [`src/client/watermark.ts`](../src/client/watermark.ts)                   | 既定水印样式、时间格式、Canvas 合成与 JPEG 输出                                                       |
+| [`public/index.html`](../public/index.html)                               | HTML 入口                                                                                             |
+| [`public/styles.css`](../public/styles.css)                               | 界面与响应式样式                                                                                      |
+| [`public/watermark-logo.webp`](../public/watermark-logo.webp)             | 已纳入项目的用户提供 Logo，不依赖下载目录                                                             |
+| [`scripts/`](../scripts/)                                                 | TypeScript 服务端编译、esbuild 前端构建、开发入口                                                     |
+| [`ecosystem.config.cjs`](../ecosystem.config.cjs)                         | PM2 单实例 Node 运行、就绪通知、重启和退出等待                                                        |
+| [`tests/`](../tests/)                                                     | 协议、持久化、自动签到、通知与本地集成测试                                                            |
 
 ### 3.2 前端状态维护
 
@@ -383,76 +385,48 @@ HTTP 401/403 或业务 `Type=100000/100001` 归为 `AUTH_REQUIRED`；网络异�
 
 客户端的本机暂存缓存指纹包含水印配置和渲染版本。修改渲染算法时同步更新版本，否则可能继续使用上一次合成的文件；另外要用参考样图进行肉眼比对，现有测试不覆盖字形像素差异。
 
-## 8. 循环签到与每日待办
+## 8. 循环签到与固定预设
 
-### 8.1 计划与待办生成
+### 8.1 与普通任务解耦及预设保存
 
-`AutomationService` 是业务核心，可注入 `now / load / find / files / submit` 依赖，方便完全模拟上游。
+自动签到使用独立的协议模块 `src/lib/auto-checkin-protocol.ts` 与前端独立状态 `autoEditor`，与普通接龙、单次签到、非循环打卡（`src/lib/forms.ts` 与手动编辑器）完全分离，避免普通表单的实时结构哈希、隐私确认或编辑流程影响自动签到。
 
-创建计划只接受周期打卡，默认 `enabled=false、time=18:00`。同一账号重复添加同一任务返回原计划，最多保存 50 个计划。后台凭证单独保存，站内登出不等于暂停。
+创建计划只接受周期打卡（`ThreadType=5`），默认 `enabled=false、time=18:00`。首次创建时会拉取一次字段模板并尝试预填本人昨日记录以便编辑；用户保存后即以 `plan.preset` 作为长期固定预设数据。旧版数据库中不含 `preset` 字段的计划会在读取时自动从最近已编辑/已成功的每日记录恢复，无须清库。
 
-`ensureDaily(plan, date)` 对每个日期只初始化一次：
+保存预设（`savePreset`）使用计划级 `revision` 防并发覆盖，仅按本机保存的 `plan.schema` 校验必填项、字段格式与附件归属，**不请求上游实时表单、不做表单哈希对比、不阻塞于隐私使用说明**。若当日尚未发起提交（`editableRun` 且早于 23:00），保存预设会同步更新今日待执行内容并重置为 `ready`；今日已完成、结果不明或已发起提交的记录绝不改写。若原任务确实增删了题目，可由用户在预设编辑器中手动点击“同步原任务字段”（`syncFields`）。
 
-1. 读取当前 schema，计算 `date - 1 天`。
-2. 优先查上游该日期的本人打卡记录，复制署名、编号和相容字段。
-3. 若上游没有该条记录，允许取本站**同一天的昨日成功执行记录**作为来源；不向更早日期回溯。
-4. 不复制不相容、已固定或只读字段，缺少字段采用当前默认值。
-5. 保存独立 schema/draft 快照，source 为 `yesterday` 或 `empty`；用户保存后变为 `edited`，保留原 sourceDate。
+### 8.2 执行顺序
 
-默认打开今天；今天已是终态或已过截止时间则打开明天。显式指定日期只允许今天或明天。GET 待办接口可能初始化本站待办，但不向上游提交签到。
-
-`ownCheckin()` 按 `dateTarget` 查询，每页 100 条，最多 20 页，严格筛选 `IsCurrentUser === true` 和业务日期；缺少 RecordValues 时再读取本人记录详情。到达检索上限仍无法完整核对时会失败，不默认认为“尚未签到”。
-
-### 8.2 保存、版本与表单变化
-
-每次状态或内容修改递增 `revision`。SQL 更新条件包含旧 revision，浏览器保存必须携带读取时的版本；409 表示待办被更新或已经开始执行，不能无条件覆盖。
-
-`formHash()` 包括字段设置、只读/固定值、署名/编号要求、隐私要求和上传配置；不把暂时开放状态作为表单结构变更。保存前加载新 schema，结构不符返回 `SCHEMA_CHANGED`。
-
-保存待办允许暂时越过 `canSubmit` 检查，以便在未开放时提前准备，但仍检查必填、字段类型、附件归属、当前结构和隐私同意。执行前重新检查真正的提交权限。
-
-“更新原表单”按当前 schema 保留相容的已保存字段；新字段使用默认值，结构变更可能要求重新勾选隐私同意。它以服务端保存内容为准，当前 UI 可能丢弃尚未保存的浏览器修改。
-
-### 8.3 执行顺序
-
-服务启动先恢复中断状态，约 1.5 秒后首次检查，随后每 30 秒检查。调度器在单个实例内串行处理计划，并有 busy 防重入。固定使用北京时间，`00:00–22:59` 为可配置计划时间，23:00 为当天补交截止。
+服务启动先恢复中断状态，约 1.5 秒后首次检查，随后每 30 秒检查。调度器在单个实例内串行处理计划（单计划异常隔离，不阻塞其他计划），并有 busy 防重入。固定使用北京时间，`00:00–22:59` 为可配置计划时间，23:00 为当天补交截止。
 
 每个启用计划的执行顺序如下：
 
 1. 清理最近记录中已经跨日的非终态，将未提交的旧待办标记为错过，不提交旧日期。
 2. 已经 `success / failed / unknown / missed` 的当天记录不自动重试。
-3. 凭证缺失或过期则进入等待登录，并按需要排入一次续期通知。
-4. 创建当天待办；尚未到时间则等待，到时尝试通过 revision 领取执行。
-5. 查上游今日本人记录；存在则直接标记完成，不重复提交。
-6. 重新读取 schema：任务结束则暂停计划；结构变化则失败；暂未开放则进入 `waiting`，5 分钟后检查。
-7. 验证隐私、字段和附件，处理上传；再检查是否暂停、跨日或超过 23:00。
+3. 凭证缺失或过期则进入 `needs_login`，并按需要排入一次续期通知。
+4. 直接使用 `plan.preset` 初始化当天执行记录（不拉取昨日记录、不读 `EditRecordDetail`）；尚未到时间则等待，到时领取执行。
+5. 查上游今日本人记录（`/api/CheckIn/Records`）；存在则直接标记完成，不重复提交。
+6. 仅调用 `/api/CheckIn/Detail` 做轻量开放状态核对：任务已结束则自动暂停计划；暂未开放则进入 `waiting`，5 分钟后重试。**不做 `formHash` 校验，不做 `NeedAgreePrivacyPolicy` 拦截。**
+7. 使用 `resolveAutoCheckinFiles` 上传预设中的本机附件或复用预设已保存的远端附件；再检查是否暂停、跨日或超过 23:00。
 8. 再查一次今日记录，然后再次检查暂停与截止时段。
-9. **在网络提交之前持久化 `submittedAt + submitting`**，再发送新的签到 payload。
+9. **在网络提交之前持久化 `submittedAt + submitting`**，再直接以预设数据提交至 `/api/CheckIn/EditRecord`。
 10. 根据明确成功、明确拒绝或结果不明持久化结果、站内历史及可选通知。
 
-这些检查尽力避免重复；没有已验证的上游幂等键契约，最后一次查询与提交之间仍存在外部手动签到的竞态。不能把实现描述为跨系统严格 exactly-once。
+### 8.3 状态、恢复与登录续期同步
 
-### 8.4 状态与恢复
+| 状态          | 含义                               | 自动处理 / 预设编辑                                        |
+| ------------- | ---------------------------------- | ---------------------------------------------------------- |
+| `ready`       | 已准备预设，等待计划时间           | 随时可编辑预设并同步今日；到时领取                         |
+| `checking`    | 正在核对或处理附件，尚未标记提交   | 重启后恢复 ready                                           |
+| `waiting`     | 上游尚未开放                       | 通常 5 分钟后再查                                          |
+| `needs_login` | 凭证无效或过期                     | 重新扫码后立即恢复为 `ready`；23:00 前按计划补交           |
+| `submitting`  | 已持久化已发起标记                 | 绝不覆盖；重启后进入 unknown                               |
+| `success`     | 上游确认成功，或已查到今日本人记录 | 当天终态，历史只读；修改预设从明天起生效                   |
+| `failed`      | 明确失败或提交前检查失败           | 不自动重试；若无 `submittedAt`，保存预设后当日重置为 ready |
+| `unknown`     | 可能已经提交，结果无法确认         | 终态，不自动重发或覆盖                                     |
+| `missed`      | 已错过当天时段                     | 终态，不跨日补交                                           |
 
-| 状态          | 含义                               | 自动处理 / 编辑                                           |
-| ------------- | ---------------------------------- | --------------------------------------------------------- |
-| `ready`       | 已准备，等待计划时间               | 可编辑；到时领取                                          |
-| `checking`    | 正在核对或处理附件，尚未标记提交   | 不允许编辑；重启后恢复 ready                              |
-| `waiting`     | 上游尚未开放                       | 可编辑，通常 5 分钟后再查                                 |
-| `needs_login` | 凭证无效或过期                     | 恢复登录后按当天时段继续；网页编辑本身也需要登录          |
-| `submitting`  | 已持久化已发起标记                 | 不允许覆盖；重启后进入 unknown                            |
-| `success`     | 上游确认成功，或已查到今日本人记录 | 当天终态，只读                                            |
-| `failed`      | 明确失败或提交前检查失败           | 不自动重试；仅在没有 submittedAt 时可编辑、保存后重新准备 |
-| `unknown`     | 可能已经提交，结果无法确认         | 终态，不自动重发或覆盖                                    |
-| `missed`      | 已错过当天时段                     | 终态，不跨日补交                                          |
-
-`editableRun()` 除状态外还检查不存在 `submittedAt`，不能只看 `failed` 就开放重试。`recoverInterruptedCheckins()` 对检查中的记录恢复 ready，对已提交标记的记录改 unknown。暂停不取消已经发出的网络请求。
-
-### 8.5 登录恢复
-
-扫码成功后保存相同稳定账号的最新凭证；旧失效 Token 不应被普通页面保存操作重新激活。登录恢复触发 tick，只有“已到计划时间、今天未完成、仍早于 23:00”才可能补交。
-
-不存在绕过扫码的自动刷新接口，也没有对往日日期设置 `DateTarget` 进行补签。计划为每个北京时间日期执行最多一次的模型，并未实现一天多个时段的签到调度。
+重新扫码成功后（无论网页扫码、其他设备扫码或邮件二维码扫码），`registerLogin()` 写入最新凭证并**立即将当前账号所有计划今日未发起提交的 `needs_login` 记录重置为 `ready`**，随后触发一次调度检查。前端顶部栏、侧栏、“自动签到”页的 Token 状态卡及“发送测试邮件”弹窗均实时同步 `/api/auth/me` 与 `/api/automations` 返回的 Token 有效状态与到期时间（Token 过期期间每 5 秒轮询恢复，正常状态每 30 秒及聚焦时同步）。
 
 ## 9. 可选邮件通知
 
@@ -496,36 +470,36 @@ HTTP 401/403 或业务 `Type=100000/100001` 归为 `AUTH_REQUIRED`；网络异�
 
 ### 10.2 路由表
 
-| 方法与路径                              | 请求                                                           | 主要返回 / 行为                                                          |
-| --------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `GET /api/auth/me`                      | 无                                                             | authenticated、expired、demo、user、expiresAt、scope、mail；不返回 Token |
-| `POST /api/auth/demo`                   | `{}`                                                           | 进入演示；已真实登录时需要先退出                                         |
-| `POST /api/auth/login`                  | `{}`                                                           | status、expiresAt、qrUrl                                                 |
-| `POST /api/auth/login-mail`             | `{}`；已记住账号且登录失效                                     | ids、recipients、expiresAt；只发至本账号保存邮箱                         |
-| `GET /api/auth/mail-status`             | 重复 `id` 查询参数，最多 50 个；已记住的真实账号               | 本账号各通知 id、state、脱敏 error，不返回正文或二维码                   |
-| `POST /api/auth/poll`                   | `{}`                                                           | pending/scanned/success/expired 等状态；成功时更新后台凭证               |
-| `GET /api/auth/qr`                      | 有效扫码会话                                                   | 二维码 PNG                                                               |
-| `POST /api/auth/logout`                 | `{}`                                                           | 删除网页会话与其内存预览                                                 |
-| `GET /api/threads`                      | `page=1&listType=1`                                            | threads、原始 page；页面最大 1000                                        |
-| `POST /api/resolve`                     | `{ "value": "链接或 ID" }`                                     | `{ id }`，只解析，不加入手动分类                                         |
-| `GET /api/manual-threads`               | `page=1`                                                       | 已保存 threads 与 page，每页 50                                          |
-| `POST /api/manual-threads`              | `{ "value": "链接或 ID" }`                                     | 解析、读取、保存，返回 `{ id, form }`                                    |
-| `GET /api/threads/:id/form`             | 可选 `recordId`，默认 `0`                                      | 去掉内部 base 的 FormSchema                                              |
-| `GET /api/threads/:id/records`          | 无                                                             | `{ records }`，本人记录摘要                                              |
-| `POST /api/media`                       | multipart `file`                                               | 暂存附件元数据和 UUID，不含磁盘 path                                     |
-| `GET /api/media/:uuid`                  | 当前会话 owner                                                 | 普通本机附件字节                                                         |
-| `GET /api/automation-media/:uuid`       | 稳定账号 owner                                                 | 自动待办本机附件字节                                                     |
-| `POST /api/threads/:id/prepare`         | Draft + privacyAgreed，可选 recordId 查询参数                  | key、expiresAt、payload、summary、demo；可能已外传上传附件               |
-| `POST /api/threads/:id/submit`          | `{ "key": "预览 key" }`                                        | ok、demo、message                                                        |
-| `GET /api/history`                      | 无                                                             | 当前会话手动历史 + 当前账号自动历史，合并取最近 100 条                   |
-| `GET /api/automations`                  | 无                                                             | plans、mail 配置摘要、notices；不返回 Token/SMTP 密钥                    |
-| `POST /api/notifications/test`          | `{ "recipient": "test@example.com" }`                          | ids；发送测试邮件和公开账号信息，不触发签到                              |
-| `POST /api/automations`                 | `{ "threadId": "任务引用" }`                                   | plan、mail、run、editable；创建或取得周期计划，不自动启用                |
-| `GET /api/automations/:planId/draft`    | 可选 `date=YYYY-MM-DD`                                         | plan、mail、run、editable；可能初始化每日待办                            |
-| `POST /api/automations/:planId/save`    | date、revision、draft、time、recipient、enabled、privacyAgreed | `{ run }`，验证并保存待办与计划设置                                      |
-| `POST /api/automations/:planId/toggle`  | `{ "enabled": true或false }`                                   | `{ ok: true }`；启用时验证待办                                           |
-| `POST /api/automations/:planId/refresh` | date、revision                                                 | `{ run }`，从当前原任务更新表单结构                                      |
-| `POST /api/automations/:planId/notify`  | `{}`                                                           | ids；手动发送当前计划及今日签到状态                                      |
+| 方法与路径                              | 请求                                             | 主要返回 / 行为                                                          |
+| --------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------ |
+| `GET /api/auth/me`                      | 无                                               | authenticated、expired、demo、user、expiresAt、scope、mail；不返回 Token |
+| `POST /api/auth/demo`                   | `{}`                                             | 进入演示；已真实登录时需要先退出                                         |
+| `POST /api/auth/login`                  | `{}`                                             | status、expiresAt、qrUrl                                                 |
+| `POST /api/auth/login-mail`             | `{}`；已记住账号且登录失效                       | ids、recipients、expiresAt；只发至本账号保存邮箱                         |
+| `GET /api/auth/mail-status`             | 重复 `id` 查询参数，最多 50 个；已记住的真实账号 | 本账号各通知 id、state、脱敏 error，不返回正文或二维码                   |
+| `POST /api/auth/poll`                   | `{}`                                             | pending/scanned/success/expired 等状态；成功时更新后台凭证               |
+| `GET /api/auth/qr`                      | 有效扫码会话                                     | 二维码 PNG                                                               |
+| `POST /api/auth/logout`                 | `{}`                                             | 删除网页会话与其内存预览                                                 |
+| `GET /api/threads`                      | `page=1&listType=1`                              | threads、原始 page；页面最大 1000                                        |
+| `POST /api/resolve`                     | `{ "value": "链接或 ID" }`                       | `{ id }`，只解析，不加入手动分类                                         |
+| `GET /api/manual-threads`               | `page=1`                                         | 已保存 threads 与 page，每页 50                                          |
+| `POST /api/manual-threads`              | `{ "value": "链接或 ID" }`                       | 解析、读取、保存，返回 `{ id, form }`                                    |
+| `GET /api/threads/:id/form`             | 可选 `recordId`，默认 `0`                        | 去掉内部 base 的 FormSchema                                              |
+| `GET /api/threads/:id/records`          | 无                                               | `{ records }`，本人记录摘要                                              |
+| `POST /api/media`                       | multipart `file`                                 | 暂存附件元数据和 UUID，不含磁盘 path                                     |
+| `GET /api/media/:uuid`                  | 当前会话 owner                                   | 普通本机附件字节                                                         |
+| `GET /api/automation-media/:uuid`       | 稳定账号 owner                                   | 自动待办本机附件字节                                                     |
+| `POST /api/threads/:id/prepare`         | Draft + privacyAgreed，可选 recordId 查询参数    | key、expiresAt、payload、summary、demo；可能已外传上传附件               |
+| `POST /api/threads/:id/submit`          | `{ "key": "预览 key" }`                          | ok、demo、message                                                        |
+| `GET /api/history`                      | 无                                               | 当前会话手动历史 + 当前账号自动历史，合并取最近 100 条                   |
+| `GET /api/automations`                  | 无                                               | plans、auth（Token 状态与到期）、mail、notices；不返回 Token/SMTP 密钥   |
+| `POST /api/notifications/test`          | `{ "recipient": "test@example.com" }`            | ids；发送测试邮件和公开账号信息，不触发签到                              |
+| `POST /api/automations`                 | `{ "threadId": "任务引用" }`                     | plan、schema、preset、today、mail；创建或取得周期计划，不自动启用        |
+| `GET /api/automations/:planId/preset`   | 无（同时兼容 `/draft` 别名）                     | plan、schema、preset、today、mail；直接读取本机预设                      |
+| `POST /api/automations/:planId/save`    | revision、draft、time、recipient、enabled        | plan、schema、preset、today；本地校验并保存固定预设                      |
+| `POST /api/automations/:planId/toggle`  | `{ "enabled": true或false }`                     | `{ ok: true }`；启用时本地校验预设                                       |
+| `POST /api/automations/:planId/refresh` | revision                                         | plan、schema、preset、today；按需手动从原任务同步最新字段                |
+| `POST /api/automations/:planId/notify`  | `{}`                                             | ids；手动发送当前计划及今日签到状态                                      |
 
 静态资源只暴露 `/、/styles.css、/assets/app.js、/favicon.svg、/watermark-logo.webp`。其他前端路径不会自动回退 index.html；`/?automation=1` 是查询参数，不是新增页面路由。
 
@@ -697,7 +671,7 @@ Git 忽略 `.local/、.env、*.har、node_modules/、public/assets/、dist/`。�
 4. 需要运行时先使用独立数据目录与演示空间；保存日志、截图和夹具前确保没有真实凭证。
 5. 涉及上游时先核实协议，复用 api、验证、附件白名单和现有状态机，不直接拼接绕过它们的提交请求。
 6. 完成实际需求并运行匹配检查，说明验证范围；行为、配置或数据结构变化时同步更新本文件和 README。
-7. 按功能提交，交代使用入口、迁移要求和真实验证边界。
+7. 完成任务并通过验证后，按功能分批将改动提交到 Git（文档更新单独提交，不提交 `.local/`、`.env` 等敏感/忽略文件），并交代使用入口、迁移要求和真实验证边界。
 
 可以将下面这段作为新的 AI 会话入口：
 
