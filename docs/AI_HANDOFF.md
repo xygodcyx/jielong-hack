@@ -27,19 +27,19 @@
 
 ### 1.1 已实现范围
 
-| 能力         | 当前行为                                                                         |
-| ------------ | -------------------------------------------------------------------------------- |
-| 登录         | 微信二维码登录，服务端保存上游凭证                                               |
-| 任务列表     | 查看参与、发布、收藏中的接龙、签到和周期打卡，保留原始分页                       |
-| 手动添加     | 支持最终任务链接、短 ID、数字 ThreadId、官方分享重定向链接                       |
-| 手动添加分类 | 独立展示、按规范化 ThreadId 去重、同一微信账号跨会话保留                         |
-| 表单         | 动态加载字段，编辑文本、选项、数字、日期、位置及附件；部分复杂字段提供 JSON 编辑 |
-| 已有记录     | 读取本人记录，只有上游允许编辑时才修改                                           |
-| 水印         | 浏览器 Canvas 合成，预览、下载、作为普通图片附件上传                             |
-| 手动提交     | 本机暂存 → 验证并上传附件 → 最终预览 → 确认提交                                  |
-| 循环签到     | 周期打卡的每日调度、待办编辑、昨日内容复制、登录恢复后当天补交                   |
-| 通知         | 始终可用的站内状态，以及可选 SMTP 邮件                                           |
-| 演示         | 三个本地虚拟任务，模拟提交与循环签到，不发送真实表单或邮件                       |
+| 能力         | 当前行为                                                                                                 |
+| ------------ | -------------------------------------------------------------------------------------------------------- |
+| 登录         | 微信二维码登录，服务端保存上游凭证                                                                       |
+| 任务列表     | 查看参与、发布、收藏中的接龙、签到和周期打卡，保留原始分页                                               |
+| 手动添加     | 支持最终任务链接、短 ID、数字 ThreadId、官方分享重定向链接                                               |
+| 手动添加分类 | 独立展示、按规范化 ThreadId 去重、同一微信账号跨会话保留                                                 |
+| 表单         | 动态加载字段，编辑文本、选项、数字、日期、位置及附件；部分复杂字段提供 JSON 编辑                         |
+| 已有记录     | 读取本人记录；即使不可编辑也展示完整填写内容与图片、视频、音频及文件附件，只有上游允许编辑时才可载入修改 |
+| 水印         | 浏览器 Canvas 合成，预览、下载、作为普通图片附件上传                                                     |
+| 手动提交     | 本机暂存 → 验证并上传附件 → 最终预览 → 确认提交                                                          |
+| 循环签到     | 周期打卡的每日调度、待办编辑、昨日内容复制、登录恢复后当天补交                                           |
+| 通知         | 始终可用的站内状态，以及可选 SMTP 邮件                                                                   |
+| 演示         | 三个本地虚拟任务，模拟提交与循环签到，不发送真实表单或邮件                                               |
 
 ### 1.2 不能随意改变的约定
 
@@ -151,7 +151,8 @@ flowchart LR
 | [`src/lib/api.ts`](../src/lib/api.ts)                                     | 上游请求、业务成功判定、`AppError`、查询参数构造                                                      |
 | [`src/lib/auth.ts`](../src/lib/auth.ts)                                   | 微信二维码与轮询、用户摘要、稳定账号 key                                                              |
 | [`src/lib/thread-reference.ts`](../src/lib/thread-reference.ts)           | 链接解析、分享跳转检查、短 ID 到真实 ThreadId                                                         |
-| [`src/lib/forms.ts`](../src/lib/forms.ts)                                 | 列表、记录摘要、动态表单、字段验证、上游 payload                                                      |
+| [`src/lib/forms.ts`](../src/lib/forms.ts)                                 | 列表、记录摘要与只读详情、动态表单、字段验证、上游 payload                                            |
+| [`src/lib/record-content.ts`](../src/lib/record-content.ts)               | 已有记录字段与多类型附件（图片/视频/音频/文件）提取、安全 URL 过滤、详情合并                          |
 | [`src/lib/media.ts`](../src/lib/media.ts)                                 | 本机暂存、媒体限制、COS 临时策略与上传、附件白名单                                                    |
 | [`src/lib/store.ts`](../src/lib/store.ts)                                 | SQLite 初始化、会话、历史、媒体、手动添加分类                                                         |
 | [`src/lib/auto-checkin-protocol.ts`](../src/lib/auto-checkin-protocol.ts) | 独立的自动签到周期打卡协议：模板拉取、轻量开放状态核对、本地预设校验、直接提交 payload 与预设附件上传 |
@@ -163,6 +164,7 @@ flowchart LR
 | [`src/lib/account-mail.ts`](../src/lib/account-mail.ts)                   | 账号测试邮件、手动登录二维码邮件、账号限制与后台扫码恢复                                              |
 | [`src/lib/demo.ts`](../src/lib/demo.ts)                                   | 三个虚拟任务与表单                                                                                    |
 | [`src/client/fields.ts`](../src/client/fields.ts)                         | 无状态表单字段、附件与水印控件渲染辅助函数                                                            |
+| [`src/client/records.ts`](../src/client/records.ts)                       | “我的已有记录”只读卡片、图片灯箱、视频/音频播放器与文件附件渲染                                       |
 | [`src/client/app.ts`](../src/client/app.ts)                               | 前端状态（普通编辑器与自动签到预设编辑器彻底隔离）、Token 有效状态实时同步、登录、自动签到界面        |
 | [`src/client/helpers.ts`](../src/client/helpers.ts)                       | 同源请求、转义、URL 过滤、图标、IndexedDB                                                             |
 | [`src/client/watermark.ts`](../src/client/watermark.ts)                   | 既定水印样式、时间格式、Canvas 合成与 JPEG 输出                                                       |
@@ -281,7 +283,7 @@ URL 中的 `fb` 倾向 FeedBack，`c` 倾向 CheckIn。裸短 ID 先尝试 FeedB
 
 任务列表 `/api/Thread/Threads` 每页 50 条，过滤后只展示 `ThreadType 0/5/90`，但 `Page` 仍使用上游原始分页，以免因为一页里其他任务类型较多而漏掉后续页。
 
-普通“我的已有记录”当前只读取第一页最多 100 条，筛选 `IsCurrentUser === true`。这个入口的分页限制和自动签到的按日记录检索不同，不要混为一谈。
+普通“我的已有记录”当前只读取第一页最多 100 条，筛选 `IsCurrentUser === true`，并提取规范化后的填写内容与全部附件（图片、视频、音频、文件），剥离 `EditToken` 等编辑凭证。若列表响应缺少 `RecordValues` 或附件，服务端会针对前 3 条记录自动调用既有只读/详情接口（打卡走 `/api/CheckIn/RecordDetail` 并回退 `EditRecordDetail`，接龙/签到尝试 `GetEditFeedBackRecord` 且不因不可编辑而中断）补齐，其余记录可通过 `GET /api/threads/:id/records/:recordId` 按需加载；单条读取同样严格核验 `IsCurrentUser === true`。编辑入口 `loadSchema()` 仍禁止修改不可编辑记录。这个入口的分页限制和自动签到的按日记录检索不同，不要混为一谈。
 
 ## 6. 表单与手动提交
 
@@ -472,36 +474,38 @@ Token 过期提醒不依赖当天待办是否仍在等待：今天的签到已�
 
 ### 10.2 路由表
 
-| 方法与路径                              | 请求                                             | 主要返回 / 行为                                                          |
-| --------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------ |
-| `GET /api/auth/me`                      | 无                                               | authenticated、expired、demo、user、expiresAt、scope、mail；不返回 Token |
-| `POST /api/auth/demo`                   | `{}`                                             | 进入演示；已真实登录时需要先退出                                         |
-| `POST /api/auth/login`                  | `{}`                                             | status、expiresAt、qrUrl                                                 |
-| `POST /api/auth/login-mail`             | `{}`；已记住账号且登录失效                       | ids、recipients、expiresAt；只发至本账号保存邮箱                         |
-| `GET /api/auth/mail-status`             | 重复 `id` 查询参数，最多 50 个；已记住的真实账号 | 本账号各通知 id、state、脱敏 error，不返回正文或二维码                   |
-| `POST /api/auth/poll`                   | `{}`                                             | pending/scanned/success/expired 等状态；成功时更新后台凭证               |
-| `GET /api/auth/qr`                      | 有效扫码会话                                     | 二维码 PNG                                                               |
-| `POST /api/auth/logout`                 | `{}`                                             | 删除网页会话与其内存预览                                                 |
-| `GET /api/threads`                      | `page=1&listType=1`                              | threads、原始 page；页面最大 1000                                        |
-| `POST /api/resolve`                     | `{ "value": "链接或 ID" }`                       | `{ id }`，只解析，不加入手动分类                                         |
-| `GET /api/manual-threads`               | `page=1`                                         | 已保存 threads 与 page，每页 50                                          |
-| `POST /api/manual-threads`              | `{ "value": "链接或 ID" }`                       | 解析、读取、保存，返回 `{ id, form }`                                    |
-| `GET /api/threads/:id/form`             | 可选 `recordId`，默认 `0`                        | 去掉内部 base 的 FormSchema                                              |
-| `GET /api/threads/:id/records`          | 无                                               | `{ records }`，本人记录摘要                                              |
-| `POST /api/media`                       | multipart `file`                                 | 暂存附件元数据和 UUID，不含磁盘 path                                     |
-| `GET /api/media/:uuid`                  | 当前会话 owner                                   | 普通本机附件字节                                                         |
-| `GET /api/automation-media/:uuid`       | 稳定账号 owner                                   | 自动待办本机附件字节                                                     |
-| `POST /api/threads/:id/prepare`         | Draft + privacyAgreed，可选 recordId 查询参数    | key、expiresAt、payload、summary、demo；可能已外传上传附件               |
-| `POST /api/threads/:id/submit`          | `{ "key": "预览 key" }`                          | ok、demo、message                                                        |
-| `GET /api/history`                      | 无                                               | 当前会话手动历史 + 当前账号自动历史，合并取最近 100 条                   |
-| `GET /api/automations`                  | 无                                               | plans、auth（Token 状态与到期）、mail、notices；不返回 Token/SMTP 密钥   |
-| `POST /api/notifications/test`          | `{ "recipient": "test@example.com" }`            | ids；发送测试邮件和公开账号信息，不触发签到                              |
-| `POST /api/automations`                 | `{ "threadId": "任务引用" }`                     | plan、schema、preset、today、mail；创建或取得周期计划，不自动启用        |
-| `GET /api/automations/:planId/preset`   | 无（同时兼容 `/draft` 别名）                     | plan、schema、preset、today、mail；直接读取本机预设                      |
-| `POST /api/automations/:planId/save`    | revision、draft、time、recipient、enabled        | plan、schema、preset、today；本地校验并保存固定预设                      |
-| `POST /api/automations/:planId/toggle`  | `{ "enabled": true或false }`                     | `{ ok: true }`；启用时本地校验预设                                       |
-| `POST /api/automations/:planId/refresh` | revision                                         | plan、schema、preset、today；按需手动从原任务同步最新字段                |
-| `POST /api/automations/:planId/notify`  | `{}`                                             | ids；手动发送当前计划及今日签到状态                                      |
+| 方法与路径                               | 请求                                             | 主要返回 / 行为                                                          |
+| ---------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------ |
+| `GET /api/auth/me`                       | 无                                               | authenticated、expired、demo、user、expiresAt、scope、mail；不返回 Token |
+| `POST /api/auth/demo`                    | `{}`                                             | 进入演示；已真实登录时需要先退出                                         |
+| `POST /api/auth/login`                   | `{}`                                             | status、expiresAt、qrUrl                                                 |
+| `POST /api/auth/login-mail`              | `{}`；已记住账号且登录失效                       | ids、recipients、expiresAt；只发至本账号保存邮箱                         |
+| `GET /api/auth/mail-status`              | 重复 `id` 查询参数，最多 50 个；已记住的真实账号 | 本账号各通知 id、state、脱敏 error，不返回正文或二维码                   |
+| `POST /api/auth/poll`                    | `{}`                                             | pending/scanned/success/expired 等状态；成功时更新后台凭证               |
+| `GET /api/auth/qr`                       | 有效扫码会话                                     | 二维码 PNG                                                               |
+| `POST /api/auth/logout`                  | `{}`                                             | 删除网页会话与其内存预览                                                 |
+| `GET /api/threads`                       | `page=1&listType=1`                              | threads、原始 page；页面最大 1000                                        |
+| `POST /api/resolve`                      | `{ "value": "链接或 ID" }`                       | `{ id }`，只解析，不加入手动分类                                         |
+| `GET /api/manual-threads`                | `page=1`                                         | 已保存 threads 与 page，每页 50                                          |
+| `POST /api/manual-threads`               | `{ "value": "链接或 ID" }`                       | 解析、读取、保存，返回 `{ id, form }`                                    |
+| `GET /api/threads/:id/form`              | 可选 `recordId`，默认 `0`                        | 去掉内部 base 的 FormSchema                                              |
+| `GET /api/threads/:id/records`           | 无                                               | `{ records }`，本人记录摘要、字段内容与附件（不含 EditToken）            |
+| `GET /api/threads/:id/records/:recordId` | 1–24 位记录 ID                                   | `{ record }`，单条本人记录完整只读内容与附件（校验 IsCurrentUser）       |
+| `GET /api/demo-assets/:name`             | 仅演示会话                                       | 演示记录视频/音频/PDF 样本字节（支持 HEAD 与 Range）                     |
+| `POST /api/media`                        | multipart `file`                                 | 暂存附件元数据和 UUID，不含磁盘 path                                     |
+| `GET /api/media/:uuid`                   | 当前会话 owner                                   | 普通本机附件字节                                                         |
+| `GET /api/automation-media/:uuid`        | 稳定账号 owner                                   | 自动待办本机附件字节                                                     |
+| `POST /api/threads/:id/prepare`          | Draft + privacyAgreed，可选 recordId 查询参数    | key、expiresAt、payload、summary、demo；可能已外传上传附件               |
+| `POST /api/threads/:id/submit`           | `{ "key": "预览 key" }`                          | ok、demo、message                                                        |
+| `GET /api/history`                       | 无                                               | 当前会话手动历史 + 当前账号自动历史，合并取最近 100 条                   |
+| `GET /api/automations`                   | 无                                               | plans、auth（Token 状态与到期）、mail、notices；不返回 Token/SMTP 密钥   |
+| `POST /api/notifications/test`           | `{ "recipient": "test@example.com" }`            | ids；发送测试邮件和公开账号信息，不触发签到                              |
+| `POST /api/automations`                  | `{ "threadId": "任务引用" }`                     | plan、schema、preset、today、mail；创建或取得周期计划，不自动启用        |
+| `GET /api/automations/:planId/preset`    | 无（同时兼容 `/draft` 别名）                     | plan、schema、preset、today、mail；直接读取本机预设                      |
+| `POST /api/automations/:planId/save`     | revision、draft、time、recipient、enabled        | plan、schema、preset、today；本地校验并保存固定预设                      |
+| `POST /api/automations/:planId/toggle`   | `{ "enabled": true或false }`                     | `{ ok: true }`；启用时本地校验预设                                       |
+| `POST /api/automations/:planId/refresh`  | revision                                         | plan、schema、preset、today；按需手动从原任务同步最新字段                |
+| `POST /api/automations/:planId/notify`   | `{}`                                             | ids；手动发送当前计划及今日签到状态                                      |
 
 静态资源只暴露 `/、/styles.css、/assets/app.js、/favicon.svg、/watermark-logo.webp`。其他前端路径不会自动回退 index.html；`/?automation=1` 是查询参数，不是新增页面路由。
 
@@ -539,20 +543,21 @@ pnpm run build
 
 ### 11.2 现有测试
 
-行为版本 `fe29008` 上一次验证为 **38 项通过、0 失败、205 次断言**。2026-11-27 跨设备登录续期更新后为 **45 项通过、0 失败、268 次断言**，Node.js 迁移后为 **50 项通过、0 失败**。手动邮件与二维码续期更新后为 **60 项通过、0 失败**；lint、typecheck、build 均通过；这不是对未来提交自动成立的承诺。
+行为版本 `fe29008` 上一次验证为 **38 项通过、0 失败、205 次断言**。2026-11-27 跨设备登录续期更新后为 **45 项通过、0 失败、268 次断言**，Node.js 迁移后为 **50 项通过、0 失败**。手动邮件与二维码续期更新后为 **60 项通过、0 失败**。2026-12-03 不可编辑已有记录展示更新后为 **71 项通过、0 失败**（其中 9 个无外网单测文件共 64 项在隔离沙箱内通过，`http.test.ts` 与 `integration.test.ts` 共 7 项通过）；lint、typecheck、build 均通过；这不是对未来提交自动成立的承诺。
 
-| 测试文件                                                        | 覆盖范围                                                                                                |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| [`protocol.test.ts`](../tests/protocol.test.ts)                 | listType、FeedBack/CheckIn 协议、字符串记录 ID、业务失败、字段验证、媒体限制、COS 上传凭证隔离          |
-| [`thread-reference.test.ts`](../tests/thread-reference.test.ts) | 短 ID、直接链接、类型识别、公开多级跳转、异常目标、循环与跳转上限                                       |
-| [`saved-threads.test.ts`](../tests/saved-threads.test.ts)       | 手动分类规范化去重、账号跨会话与隔离                                                                    |
-| [`media.test.ts`](../tests/media.test.ts)                       | 缺少 ffprobe、损坏图片清理、含空格的探测程序路径、视频元数据与附件账号隔离                              |
-| [`http.test.ts`](../tests/http.test.ts)                         | Node HTTP JSON/Cookie、文件/HEAD/Range、已声明及分块请求体大小限制                                      |
-| [`auth.test.ts`](../tests/auth.test.ts)                         | 设备记忆与 Token 分离、跨设备凭证同步、旧数据兼容、账号/演示隔离、扫码身份验证与迟到失效响应保护        |
-| [`automations.test.ts`](../tests/automations.test.ts)           | 北京时间、昨日内容、每日去重、版本冲突、账号/附件隔离、续期补交、截止、暂停、中断恢复、无邮箱与邮件去重 |
-| [`mail.test.ts`](../tests/mail.test.ts)                         | 模拟发送、失败退避、去重、中断 unknown、模板转义、邮箱注入拒绝                                          |
-| [`account-mail.test.ts`](../tests/account-mail.test.ts)         | 测试邮件账号信息、限流、二维码收件隔离、后台续期、账号不匹配、到期停止与失效二维码不重发                |
-| [`integration.test.ts`](../tests/integration.test.ts)           | 独立 Node 服务中的演示表单、上传、确认、重复提交、CSRF、跨会话隔离、重启持久化、跨设备续期与主动退出    |
+| 测试文件                                                        | 覆盖范围                                                                                                       |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| [`protocol.test.ts`](../tests/protocol.test.ts)                 | listType、FeedBack/CheckIn 协议、字符串记录 ID、不可编辑记录读取与补齐、业务失败、字段验证、媒体限制、COS 隔离 |
+| [`records-ui.test.ts`](../tests/records-ui.test.ts)             | “我的已有记录”不可编辑/可编辑卡片渲染、图片/视频/音频/文件展示、图片灯箱、XSS 转义与危险链接拦截               |
+| [`thread-reference.test.ts`](../tests/thread-reference.test.ts) | 短 ID、直接链接、类型识别、公开多级跳转、异常目标、循环与跳转上限                                              |
+| [`saved-threads.test.ts`](../tests/saved-threads.test.ts)       | 手动分类规范化去重、账号跨会话与隔离                                                                           |
+| [`media.test.ts`](../tests/media.test.ts)                       | 缺少 ffprobe、损坏图片清理、含空格的探测程序路径、视频元数据与附件账号隔离                                     |
+| [`http.test.ts`](../tests/http.test.ts)                         | Node HTTP JSON/Cookie、文件/HEAD/Range、已声明及分块请求体大小限制                                             |
+| [`auth.test.ts`](../tests/auth.test.ts)                         | 设备记忆与 Token 分离、跨设备凭证同步、旧数据兼容、账号/演示隔离、扫码身份验证与迟到失效响应保护               |
+| [`automations.test.ts`](../tests/automations.test.ts)           | 北京时间、昨日内容、每日去重、版本冲突、账号/附件隔离、续期补交、截止、暂停、中断恢复、无邮箱与邮件去重        |
+| [`mail.test.ts`](../tests/mail.test.ts)                         | 模拟发送、失败退避、去重、中断 unknown、模板转义、邮箱注入拒绝                                                 |
+| [`account-mail.test.ts`](../tests/account-mail.test.ts)         | 测试邮件账号信息、限流、二维码收件隔离、后台续期、账号不匹配、到期停止与失效二维码不重发                       |
+| [`integration.test.ts`](../tests/integration.test.ts)           | 独立 Node 服务中的演示表单、上传、确认、重复提交、CSRF、跨会话隔离、重启持久化、跨设备续期与主动退出           |
 
 迁移另外完成了隔离 PM2 启动、ready、重启保留会话、停止验证，以及旧驱动创建的虚构 SQLite 文件在 Node 下的读写兼容验证；没有读取或改写真实 `.local/`。
 
