@@ -101,6 +101,21 @@ it('完整演示流程：隔离会话、校验、生成预览、确认提交、�
   const form = (await call('/api/threads/demo-watermark/form')).data
   expect(form.recordId).toBe(0)
   expect(form.base).toBeUndefined()
+  const existingRecords = await call('/api/threads/demo-watermark/records')
+  expect(existingRecords.status).toBe(200)
+  const readonlyRecord = existingRecords.data.records.find((r: any) => r.editable === false)
+  expect(readonlyRecord).toBeTruthy()
+  expect(readonlyRecord.values.flatMap((v: any) => v.files).map((f: any) => f.mediaType)).toEqual(expect.arrayContaining([1, 2, 3, 4]))
+  expect((await call(`/api/threads/demo-watermark/records/${readonlyRecord.id}`)).status).toBe(200)
+  expect((await call(`/api/threads/demo-watermark/form?recordId=${readonlyRecord.id}`)).status).toBe(403)
+  const videoRange = await fetch(`${origin}/api/demo-assets/clip.mp4`, {
+    headers: { cookie, range: 'bytes=0-15' },
+  })
+  expect(videoRange.status).toBe(206)
+  expect(videoRange.headers.get('content-type')).toBe('video/mp4')
+  const editableRecord = existingRecords.data.records.find((r: any) => r.editable === true)
+  expect(editableRecord).toBeTruthy()
+  expect((await call(`/api/threads/demo-watermark/form?recordId=${editableRecord.id}`)).status).toBe(200)
   const draft = {
     signature: '测试用户',
     number: '',
@@ -264,6 +279,7 @@ it('两地登录共享最新凭证，过期设备保留身份，重登录后 Tok
     expect(autoList.data.auth.expired).toBe(false)
     expect(autoList.data.auth.expiresAt).toBe(second.expire)
     expect((await call('/api/manual-threads', undefined, firstCookie)).status).toBe(200)
+    expect((await call('/api/demo-assets/clip.mp4', undefined, firstCookie)).status).toBe(403)
     const persisted = database.prepare('SELECT data FROM sessions WHERE id=?').get(first.id) as { data: string }
     expect(JSON.parse(persisted.data).token).toBe(second.token)
     expect((await call('/api/auth/poll', {}, secondCookie)).data.status).toBe('success')

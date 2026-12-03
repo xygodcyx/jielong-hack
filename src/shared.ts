@@ -46,6 +46,40 @@ export interface Draft {
   number: string
   values: RecordValue[]
 }
+export interface RecordAttachment {
+  url: string
+  thumbnailUrl?: string
+  name: string
+  mediaType: 1 | 2 | 3 | 4
+  size?: number
+  width?: number
+  height?: number
+  duration?: number
+  extension?: string
+}
+export interface RecordFieldItem {
+  fieldId: number
+  fieldName: string
+  fieldType?: number
+  texts: string[]
+  values: any[]
+  otherValue?: string
+  files: RecordAttachment[]
+  structured?: JsonObject
+}
+export interface UserRecordSummary {
+  id: string
+  signature: string
+  number: string
+  date: string
+  checkInTarget?: string
+  itemName?: string
+  editable: boolean
+  content?: string
+  values: RecordFieldItem[]
+  files: RecordAttachment[]
+  detailLoaded: boolean
+}
 export const fieldLabels: Record<number, string> = {
   0: '单选',
   1: '多选',

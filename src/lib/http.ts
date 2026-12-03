@@ -115,3 +115,35 @@ export async function fileResponse(path: string, request: Request, initialHeader
     : Readable.toWeb(createReadStream(path, { start, end })) as ReadableStream<Uint8Array>
   return new Response(body, { status, headers })
 }
+export function bytesResponse(data: Uint8Array, request: Request, initialHeaders: HeadersInit = {}) {
+  const headers = new Headers(initialHeaders)
+  headers.set('accept-ranges', 'bytes')
+  let start = 0
+  let end = data.byteLength - 1
+  let status = 200
+  const range = request.method === 'GET'
+    ? request.headers.get('range')
+    : null
+  if (range) {
+    const match = range.match(/^bytes=(\d*)-(\d*)$/)
+    if (match && (match[1] || match[2])) {
+      start = match[1]
+        ? Number(match[1])
+        : Math.max(0, data.byteLength - Number(match[2]))
+      end = match[1] && match[2]
+        ? Math.min(Number(match[2]), end)
+        : end
+    }
+    if (!match || (!match[1] && !match[2]) || start > end || start >= data.byteLength || (!match[1] && Number(match[2]) === 0)) {
+      headers.set('content-range', `bytes */${data.byteLength}`)
+      return new Response(null, { status: 416, headers })
+    }
+    status = 206
+    headers.set('content-range', `bytes ${start}-${end}/${data.byteLength}`)
+  }
+  const slice = data.subarray(start, end + 1)
+  headers.set('content-length', String(slice.byteLength))
+  return new Response(request.method === 'HEAD' || !slice.byteLength
+    ? null
+    : slice as unknown as BodyInit, { status, headers })
+}

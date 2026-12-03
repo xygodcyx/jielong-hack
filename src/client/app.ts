@@ -1,12 +1,21 @@
 import type { DailyCheckin } from '../automation-shared.ts'
-import type { Draft, Field, FormSchema, JsonObject, RecordValue, Thread } from '../shared.ts'
+import type { Draft, Field, FormSchema, JsonObject, RecordValue, Thread, UserRecordSummary } from '../shared.ts'
 import type { LocalFile } from './fields.ts'
 import type { WatermarkOptions } from './watermark.ts'
 import { runLabels } from '../automation-shared.ts'
 import { blankValue } from '../shared.ts'
 import { button, fieldLimits, fileUrl, input, renderFieldHtml, renderWatermarkControls, typeLabel } from './fields.ts'
 import { $, bytes, esc, icon, readDraft, removeDraft, request, safeUrl, writeDraft } from './helpers.ts'
+import { renderLightbox, renderRecordsModalBody } from './records.ts'
 import { composeImage, WATERMARK_RENDER_VERSION, watermarkDefaults } from './watermark.ts'
+
+interface RecordsModalState {
+  epoch: number
+  threadId: string
+  records: UserRecordSummary[]
+  loadingIds: Set<string>
+  expandedIds: Set<string>
+}
 
 interface AutoEditorState {
   plan: JsonObject
@@ -46,6 +55,8 @@ let autoEditor: AutoEditorState | null = null
 let pendingAutomatic: JsonObject | null = null
 
 let loginEpoch = 0
+let recordsEpoch = 0
+let recordsModal: RecordsModalState | null = null
 let saveTimer: ReturnType<typeof setTimeout>
 let previewEpoch = 0
 let lastPreviewUrl = ''
@@ -675,8 +686,8 @@ async function addFiles(fieldId: number, files: File[]) {
   ed.rerender()
 }
 
-function modal(title: string, content: string, footer = '') {
-  modalRoot.innerHTML = `<div class="modal-overlay"><section class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="modal-heading"><h2>${title}</h2>${button(icon('close'), 'close-modal', 'icon-button', 'aria-label="关闭弹窗"')}</div><div class="modal-content">${content}</div>${footer
+function modal(title: string, content: string, footer = '', wide = false) {
+  modalRoot.innerHTML = `<div class="modal-overlay"><section class="modal${wide ? ' modal-wide' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="modal-heading"><h2>${title}</h2>${button(icon('close'), 'close-modal', 'icon-button', 'aria-label="关闭弹窗"')}</div><div class="modal-content">${content}</div>${footer
     ? `<div class="modal-footer">${footer}</div>`
     : ''}</section></div>`
   setTimeout(() => $<HTMLElement>('input,button', modalRoot)?.focus(), 0)
@@ -684,6 +695,8 @@ function modal(title: string, content: string, footer = '') {
 
 function closeModal() {
   loginEpoch++
+  recordsEpoch++
+  recordsModal = null
   pendingAutomatic = null
   modalRoot.innerHTML = ''
   if (tokenExpired())
@@ -892,11 +905,82 @@ async function historyPage() {
     : `<div class="empty-state">${icon('file')}<h2>还没有提交记录</h2><p>完成第一次提交后，你会在这里看到结果。</p></div>`}</section>`)
 }
 
+function syncExpandedRecordsFromDom() {
+  if (!recordsModal)
+    return
+  for (const details of Array.from(modalRoot.querySelectorAll<HTMLDetailsElement>('[data-record-details]'))) {
+    const id = details.dataset.recordDetails
+    if (!id)
+      continue
+    if (details.open)
+      recordsModal.expandedIds.add(id)
+    else
+      recordsModal.expandedIds.delete(id)
+  }
+}
+
+function rerenderRecordsModal() {
+  const container = $('#records-modal-body', modalRoot)
+  if (!container || !recordsModal)
+    return
+  container.innerHTML = renderRecordsModalBody(recordsModal.records, {
+    loadingIds: recordsModal.loadingIds,
+    expandedIds: recordsModal.expandedIds,
+    schemaFields: schema?.fields,
+  })
+}
+
 async function showRecords() {
-  const data = await request(`/api/threads/${encodeURIComponent(schema!.thread.id)}/records`)
-  modal('我的已有记录', data.records.length
-    ? `<div class="record-list">${data.records.map((r: any) => `<button class="record-item" data-action="edit-record" data-id="${esc(r.id)}" ${r.editable ? '' : 'disabled'}><span><strong>${esc(r.signature || '我的记录')}</strong><small>${esc(r.date)}</small></span><span>${r.editable ? '编辑' : '当前不可编辑'}</span></button>`).join('')}</div>`
-    : '<div class="empty-state"><h3>当前列表没有可编辑的本人记录</h3><p>可新建记录，或在官网确认当前账号与权限。</p></div>')
+  if (!schema)
+    return
+  const threadId = schema.thread.id
+  const epoch = ++recordsEpoch
+  recordsModal = null
+  modal('我的已有记录', '<div class="prepare-progress"><span class="spinner"></span><h3 id="prepare-progress">正在读取我的已有记录…</h3><p>不可编辑的记录也会展示填写内容及上传的文件、图片和视频。</p></div>', '', true)
+  const data = await request(`/api/threads/${encodeURIComponent(threadId)}/records`)
+  if (epoch !== recordsEpoch || !schema || schema.thread.id !== threadId)
+    return
+  const list = Array.isArray(data.records)
+    ? data.records as UserRecordSummary[]
+    : []
+  recordsModal = {
+    epoch,
+    threadId,
+    records: list,
+    loadingIds: new Set<string>(),
+    expandedIds: new Set(list.slice(0, 3).map(r => r.id)),
+  }
+  modal('我的已有记录', `<div id="records-modal-body">${renderRecordsModalBody(recordsModal.records, {
+    loadingIds: recordsModal.loadingIds,
+    expandedIds: recordsModal.expandedIds,
+    schemaFields: schema.fields,
+  })}</div>`, '', true)
+}
+
+async function loadRecordDetail(recordId: string) {
+  if (!recordsModal || !recordId)
+    return
+  const current = recordsModal
+  const { epoch, threadId } = current
+  syncExpandedRecordsFromDom()
+  current.loadingIds.add(recordId)
+  rerenderRecordsModal()
+  try {
+    const data = await request(`/api/threads/${encodeURIComponent(threadId)}/records/${encodeURIComponent(recordId)}`)
+    if (!recordsModal || recordsModal.epoch !== epoch)
+      return
+    const updated = data.record as UserRecordSummary
+    const index = recordsModal.records.findIndex(r => r.id === recordId)
+    if (index >= 0)
+      recordsModal.records[index] = updated
+    recordsModal.expandedIds.add(recordId)
+  }
+  finally {
+    if (recordsModal && recordsModal.epoch === epoch) {
+      recordsModal.loadingIds.delete(recordId)
+      rerenderRecordsModal()
+    }
+  }
 }
 
 function tokenStatusPanel() {
@@ -1270,7 +1354,7 @@ async function action(name: string, el: HTMLElement) {
     return
   }
   if (name === 'help') {
-    modal('使用工作台', '<div class="help-content"><h3>普通任务（接龙 / 签到 / 非循环打卡）</h3><p>在“我的任务”或“手动添加”中打开任务，实时读取表单、填写并预览后手动确认提交。可随时通过“我的已有记录”编辑本人已提交内容。</p><h3>独立自动签到</h3><p>在“自动签到”页添加周期打卡并保存一套固定预设数据（署名、字段、附件、北京时间）。每天到点直接使用预设数据提交，不受普通表单流程、隐私提示或表单微调影响。</p><h3>Token 状态与重新登录</h3><p>顶部栏与“自动签到”页会实时显示微信 Token 是否有效及到期时间。Token 过期后，在任意设备或邮件二维码重新扫码登录，页面与计划状态会自动恢复为有效，并在未超过当天 23:00 时补交今日签到。</p><h3>可选邮件通知</h3><p>邮箱和 SMTP 均为可选。未配置或留空时自动使用站内模式，不影响自动签到执行。</p><h3>水印相机与本地草稿</h3><p>水印相机在浏览器内合成时间、地点和经纬度水印；关闭水印可使用原图。预设附件保存在本机服务端，跨会话持续有效。</p></div>')
+    modal('使用工作台', '<div class="help-content"><h3>普通任务（接龙 / 签到 / 非循环打卡）</h3><p>在“我的任务”或“手动添加”中打开任务，实时读取表单、填写并预览后手动确认提交。可随时通过“我的已有记录”查看本人已提交内容及上传的文件、图片、视频和音频，可编辑的记录可直接载入修改。</p><h3>独立自动签到</h3><p>在“自动签到”页添加周期打卡并保存一套固定预设数据（署名、字段、附件、北京时间）。每天到点直接使用预设数据提交，不受普通表单流程、隐私提示或表单微调影响。</p><h3>Token 状态与重新登录</h3><p>顶部栏与“自动签到”页会实时显示微信 Token 是否有效及到期时间。Token 过期后，在任意设备或邮件二维码重新扫码登录，页面与计划状态会自动恢复为有效，并在未超过当天 23:00 时补交今日签到。</p><h3>可选邮件通知</h3><p>邮箱和 SMTP 均为可选。未配置或留空时自动使用站内模式，不影响自动签到执行。</p><h3>水印相机与本地草稿</h3><p>水印相机在浏览器内合成时间、地点和经纬度水印；关闭水印可使用原图。预设附件保存在本机服务端，跨会话持续有效。</p></div>')
     return
   }
   if (name === 'login') {
@@ -1351,6 +1435,23 @@ async function action(name: string, el: HTMLElement) {
   }
   if (name === 'records') {
     await showRecords()
+    return
+  }
+  if (name === 'load-record-detail') {
+    await loadRecordDetail(el.dataset.id || '')
+    return
+  }
+  if (name === 'lightbox-image') {
+    $('#record-lightbox')?.remove()
+    const html = renderLightbox(el.dataset.src || '', el.dataset.name || '')
+    if (html) {
+      modalRoot.insertAdjacentHTML('beforeend', html)
+      setTimeout(() => $<HTMLElement>('#record-lightbox [data-action="close-lightbox"]', modalRoot)?.focus(), 0)
+    }
+    return
+  }
+  if (name === 'close-lightbox') {
+    $('#record-lightbox')?.remove()
     return
   }
   if (name === 'remove-file') {
@@ -1615,8 +1716,14 @@ document.addEventListener('drop', (e) => {
 })
 
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape')
+  if (e.key === 'Escape') {
+    const lightbox = $('#record-lightbox')
+    if (lightbox) {
+      lightbox.remove()
+      return
+    }
     closeModal()
+  }
   if (e.key === 'Tab' && modalRoot.firstElementChild) {
     const nodes = Array.from(modalRoot.querySelectorAll<HTMLElement>('button:not(:disabled),input,textarea,select,a[href]')).filter(x => x.offsetParent !== null)
     if (e.shiftKey && document.activeElement === nodes[0]) {

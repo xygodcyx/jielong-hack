@@ -1,6 +1,7 @@
-import type { Draft, Field, FormSchema, JsonObject, RecordValue, Thread } from '../shared.ts'
+import type { Draft, Field, FormSchema, JsonObject, RecordValue, Thread, UserRecordSummary } from '../shared.ts'
 import { blankValue } from '../shared.ts'
 import { api, AppError, query } from './api.ts'
+import { buildFieldMap, mergeUserRecords, needsRecordDetail, normalizeRecord } from './record-content.ts'
 import { resolveThreadId } from './thread-reference.ts'
 
 export function normalizeThread(raw: JsonObject): Thread {
@@ -26,10 +27,7 @@ export async function listThreads(token: string, pageIndex = 1, listType = 1) {
     page: body.Page || { PageIndex: pageIndex, TotalRecords: body.Data.length, PageSize: 50 },
   }
 }
-export async function records(token: string, threadId: string) {
-  threadId = await resolveThreadId(token, threadId)
-  const simple = await api(query('/api/Thread/SimpleDetail', { threadId }), token)
-  const checkin = Number(simple.Data?.ThreadType ?? simple.Data?.Thread?.ThreadType) === 5
+async function fetchRecordListPage(token: string, threadId: string, checkin: boolean): Promise<JsonObject[]> {
   const body = await api(query(checkin ? '/api/CheckIn/Records' : '/api/FeedBack/GetPagingFeedBackRecords', {
     threadId,
     itemId: 0,
@@ -42,12 +40,113 @@ export async function records(token: string, threadId: string) {
   }), token)
   if (!Array.isArray(body.Data))
     throw new AppError('记录列表响应结构发生变化。', 502)
-  return body.Data.filter((r: JsonObject) => r.IsCurrentUser === true).map((r: JsonObject) => ({
-    id: r.Id,
-    signature: r.Signature,
-    date: r.DateCreated,
-    editable: r.EnabledEdit === true,
+  return body.Data.filter((r: JsonObject) => r && r.IsCurrentUser === true)
+}
+
+async function fetchOwnRecordDetail(token: string, threadId: string, recordId: string, checkin: boolean): Promise<UserRecordSummary | null> {
+  if (checkin) {
+    try {
+      const detail = await api(query('/api/CheckIn/RecordDetail', {
+        threadId,
+        recordId,
+      }), token)
+      const record = detail.Data?.CheckInRecord || detail.Data?.Record || detail.Data
+      if (record && typeof record === 'object' && String(record.Id) === recordId) {
+        if (record.IsCurrentUser === false)
+          throw new AppError('只能查看本人的记录。', 403)
+        if (record.IsCurrentUser === true) {
+          const settings = detail.Data?.CheckInSetting || detail.Data?.Setting || detail.Data?.RecordSetting
+          const normalized = normalizeRecord(record, buildFieldMap(settings))
+          if (Array.isArray(record.RecordValues) || normalized.values.length > 0 || normalized.files.length > 0 || !!normalized.content)
+            return normalized
+        }
+      }
+    }
+    catch (error) {
+      if (error instanceof AppError && (error.code === 'AUTH_REQUIRED' || error.status === 403))
+        throw error
+    }
+  }
+  try {
+    const body = await api(query(checkin ? '/api/CheckIn/EditRecordDetail' : '/api/FeedBack/GetEditFeedBackRecord', {
+      threadId,
+      recordId,
+      ...(checkin
+        ? { fillNumber: 0 }
+        : {}),
+    }), token)
+    const form = body.Data
+    const base = form?.FeedBackRecord || form?.CheckInRecord
+    if (base && typeof base === 'object' && String(base.Id) === recordId) {
+      if (base.IsCurrentUser === false)
+        throw new AppError('只能查看本人的记录。', 403)
+      if (base.IsCurrentUser === true) {
+        const settings = form?.FeedBackSetting || form?.CheckInSetting || form?.Setting || form?.RecordSetting
+        const normalized = normalizeRecord(base, buildFieldMap(settings), {
+          editable: base.EnabledEdit === true && form?.EnabledEdit !== false,
+        })
+        normalized.editable = base.EnabledEdit === true && form?.EnabledEdit !== false
+        return normalized
+      }
+    }
+  }
+  catch (error) {
+    if (error instanceof AppError && (error.code === 'AUTH_REQUIRED' || error.status === 403))
+      throw error
+  }
+  return null
+}
+
+export async function records(token: string, threadId: string): Promise<UserRecordSummary[]> {
+  threadId = await resolveThreadId(token, threadId)
+  const simple = await api(query('/api/Thread/SimpleDetail', { threadId }), token)
+  const checkin = Number(simple.Data?.ThreadType ?? simple.Data?.Thread?.ThreadType) === 5
+  const ownRaw = await fetchRecordListPage(token, threadId, checkin)
+  const entries = ownRaw.map(raw => ({
+    raw,
+    record: normalizeRecord(raw),
   }))
+  const toEnrich = entries
+    .filter(entry => entry.record.id && needsRecordDetail(entry.raw, entry.record))
+    .slice(0, 3)
+  await Promise.all(toEnrich.map(async (entry) => {
+    const detail = await fetchOwnRecordDetail(token, threadId, entry.record.id, checkin)
+    if (detail) {
+      entry.record = mergeUserRecords(entry.record, detail)
+    }
+    else {
+      entry.record.detailLoaded = true
+    }
+  }))
+  return entries.map(entry => entry.record)
+}
+
+export async function recordDetail(token: string, threadId: string, recordId: string): Promise<UserRecordSummary> {
+  if (!/^\d{1,24}$/.test(recordId) || recordId === '0')
+    throw new AppError('记录 ID 无效。')
+  threadId = await resolveThreadId(token, threadId)
+  const simple = await api(query('/api/Thread/SimpleDetail', { threadId }), token)
+  const checkin = Number(simple.Data?.ThreadType ?? simple.Data?.Thread?.ThreadType) === 5
+  const [detail, listMatch] = await Promise.all([
+    fetchOwnRecordDetail(token, threadId, recordId, checkin),
+    fetchRecordListPage(token, threadId, checkin)
+      .then(list => list.find(item => String(item.Id) === recordId))
+      .then(match => match
+        ? normalizeRecord(match)
+        : null)
+      .catch((error) => {
+        if (error instanceof AppError && error.code === 'AUTH_REQUIRED')
+          throw error
+        return null
+      }),
+  ])
+  if (listMatch && detail)
+    return mergeUserRecords(listMatch, detail)
+  if (detail)
+    return { ...detail, detailLoaded: true }
+  if (listMatch)
+    return { ...listMatch, detailLoaded: true }
+  throw new AppError('未找到这条本人记录。', 404)
 }
 export async function loadSchema(token: string, threadId: string, recordId: string | number = 0): Promise<FormSchema & {
   base: JsonObject

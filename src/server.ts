@@ -10,9 +10,9 @@ import { api, AppError } from './lib/api.ts'
 import { authenticated, invalidateSessionAuth, manualThreadOwner, pollLogin, startLogin, syncSessionAuth } from './lib/auth.ts'
 import { getPlan, recoverInterruptedCheckins } from './lib/automation-store.ts'
 import { automationMediaOwner, automations } from './lib/automations.ts'
-import { demoSchema, demoThreads } from './lib/demo.ts'
-import { createPayload, listThreads, loadSchema, records, validateDraft } from './lib/forms.ts'
-import { fileResponse, handleNodeRequest } from './lib/http.ts'
+import { demoAsset, demoRecordDetail, demoRecords, demoSchema, demoThreads } from './lib/demo.ts'
+import { createPayload, listThreads, loadSchema, recordDetail, records, validateDraft } from './lib/forms.ts'
+import { bytesResponse, fileResponse, handleNodeRequest } from './lib/http.ts'
 import { flushNotices, mailHistory, mailSettings, mailStatus, recoverInterruptedMail } from './lib/mail.ts'
 import { resolveFiles, stageMedia } from './lib/media.ts'
 import { addHistory, db, deleteSession, getMedia, getSession, history, manualThreads, saveManualThread, saveSession, sessionMaxAge } from './lib/store.ts'
@@ -256,6 +256,31 @@ async function routes(req: Request, url: URL, s: Session): Promise<Response> {
     const headers = { 'content-type': media.mime, 'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent(media.name)}`, 'cache-control': 'private, max-age=3600' }
     return fileResponse(media.path, req, headers)
   }
+  const demoAssetMatch = path.match(/^\/api\/demo-assets\/([a-z0-9.-]+)$/)
+  if (demoAssetMatch && (req.method === 'GET' || req.method === 'HEAD')) {
+    if (!s.demo)
+      throw new AppError('演示资源仅在演示空间可用。', 403)
+    const asset = demoAsset(demoAssetMatch[1])
+    if (!asset)
+      throw new AppError('演示资源不存在。', 404)
+    return bytesResponse(asset.body, req, {
+      'content-type': asset.mime,
+      'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent(asset.fileName)}`,
+      'cache-control': 'private, max-age=3600',
+    })
+  }
+  const recordDetailMatch = path.match(/^\/api\/threads\/([^/]+)\/records\/([^/]+)$/)
+  if (recordDetailMatch && req.method === 'GET') {
+    const id = await resolveForSession(s, decodeURIComponent(recordDetailMatch[1]))
+    const recordId = decodeURIComponent(recordDetailMatch[2])
+    if (!/^\d{1,24}$/.test(recordId) || recordId === '0')
+      throw new AppError('记录 ID 无效。')
+    return json({
+      record: s.demo
+        ? demoRecordDetail(id, recordId)
+        : await recordDetail(s.token!, id, recordId),
+    })
+  }
   const match = path.match(/^\/api\/threads\/([^/]+)\/(form|records|prepare|submit)$/)
   if (match) {
     const id = await resolveForSession(s, decodeURIComponent(match[1]))
@@ -268,7 +293,7 @@ async function routes(req: Request, url: URL, s: Session): Promise<Response> {
     if (action === 'records' && req.method === 'GET') {
       return json({
         records: s.demo
-          ? []
+          ? demoRecords(id)
           : await records(s.token!, id),
       })
     }
